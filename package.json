@@ -1,0 +1,27 @@
+{
+  "author": "Prathmesh Gauri",
+  "dependencies": {
+    "express": "^5.3.0",
+    "mongoose": "^9.12.1"
+  },
+  "description": "a youtube like platform",
+  "devDependencies": {
+    "nodemon": "^3.1.11",
+    "prettier": "^3.10.1"
+  },
+  "keywords": [
+    "backend",
+    "nodemon",
+    "youtube"
+  ],
+  "license": "ISC",
+  "main": "src/index.js",
+  "name": "vidtube",
+  "scripts": {
+    "dev": "nodemon src/index.js",
+    "start": "node src/index.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "type": "module",
+  "version": "1.0.0"
+}
