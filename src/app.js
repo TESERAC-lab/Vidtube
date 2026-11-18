@@ -4,6 +4,7 @@ import dotenv from 'dotenv';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+
 dotenv.config({ path: resolve(dirname(fileURLToPath(import.meta.url)), '.env') });
 
 const app = express();
@@ -19,5 +20,12 @@ app.use(
 app.use(express.json({ limit: '16kb ' }));
 app.use(express.urlencoded({ extended: true, limit: '16kb' }));
 app.use(express.static('public'));
+
+//Import routes
+import healthcheckRouter from "./Routes/healthcheck.routes.js"
+
+//Routes
+app.use("/api/v1/healthcheck",healthcheckRouter)
+
 
 export { app };
