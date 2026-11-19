@@ -1,6 +1,6 @@
 import mongoose, { Schema } from 'mongoose';
 
-const playlistSchema = new mongoose.model(
+const playlistSchema = new Schema(
   {
     name: {
       type: String,
