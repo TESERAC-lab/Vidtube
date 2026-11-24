@@ -4,6 +4,24 @@ import { apiResponse } from '../Utils/apiResponse.js';
 import { User } from '../Models/users.models.js';
 import { uploadOnCloudinary, deleteFromCloudinary } from '../Utils/cloudinary.js';
 
+const generateAccessAndRefreshToken = async (userId) => {
+  try {
+    const user = await User.findById(userId);
+    if (!user) {
+      throw new apiError(404, ' ! User not found ');
+    }
+
+    const accessToken = User.generateAccessToken();
+    const refreshToken = User.generateRefreshToken();
+
+    user.refreshToken = refreshToken;
+    await user.save({ validateBeforeSave: false });
+    return { accessToken, refreshToken };
+  } catch (error) {
+    throw new apiError(500, 'Something went wrong whikle generating access & refresh tokens');
+  }
+};
+
 const registerUser = asyncHandler(async (req, res) => {
   const { fullname, username, password, email } = req.body;
 
@@ -78,4 +96,39 @@ const registerUser = asyncHandler(async (req, res) => {
   }
 });
 
-export { registerUser };
+const loginUser = asyncHandler(async (req, res) => {
+  const { email, username, password } = req.body;
+  if (!username || !password) {
+    throw new apiError(400, 'Username & password is required');
+  }
+
+  const user = await User.findOne({
+    $or: [{ username }, { email }],
+  });
+
+  if (!user) {
+    throw new apiError(404, 'User with username or email not found ');
+  }
+
+  const isPasswordCorrect = await user.isPasswordCorrect(password);
+  if (!isPasswordCorrect) {
+    throw new apiError(401, 'Invalid user credentials !');
+  }
+
+  const { accessToken, refreshToken } = await generateAccessAndRefreshToken(user._id);
+
+  const loggedInUser = await User.findById(user._id).select('-password -refreshToken');
+
+  const options = {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+  };
+
+  return res
+    .status(200)
+    .cookie('accessToken', accessToken, options)
+    .cookie('refreshToken', refreshToken, options)
+    .json(new apiResponse(200, loggedInUser, 'User logged in successfully'));
+});
+
+export { registerUser, loginUser };
