@@ -1,7 +1,70 @@
 import {asyncHandler} from "../Utils/asyncHandlers.js"
+import {apiError} from "../Utils/apiError.js"
+import {apiResponse} from "../Utils/apiResponse.js"
+import {User} from "../Models/users.models.js"
+import {uploadOnCloudinary} from '../Utils/cloudinary.js'
 
 const registerUser = asyncHandler(async(req ,res) =>{
-//TODO
+const {fullname , username , password,email} = req.body
+
+if([fullname,username,password,email].some((field) =>field?.trim() === "")){
+    throw new apiError(400 ,"All field are required")
+}
+const existedUser = await User.findOne({
+    $or:[{username},{email}]
+})
+
+if(existedUser){
+    throw new apiError(409, 'User with username or email already exists ');
+}
+
+const avatarlocalPath = req.files?.avatar?.[0]?.path;
+const coverImagelocalPath = req.files?.coverImage?.[0]?.path;
+
+
+if (!avatarlocalPath ) {
+  throw new apiError(400, 'Avatar  file is missing ');
+}
+
+let avatar;
+try {
+ avatar = await uploadOnCloudinary(avatarlocalPath)
+ console.log("Uploaded avatar", avatar);
+ 
+} catch (error) {
+    console.log("Error uploading avatar",error);
+        throw new apiError(500, 'Failed to upload avatar ');
+
+}
+
+let coverImage;
+try {
+ coverImage = await uploadOnCloudinary(coverImagelocalPath)
+ console.log("Uploaded coverimage", coverImage);
+ 
+} catch (error) {
+    console.log("Error uploading coverImage",error);
+        throw new apiError(500, 'Failed to upload avatar ');
+
+}
+
+const user = await User.create({
+    fullname,
+    avatar:avatar.url,
+    coverImage:coverImage?.url || "",
+    email,
+    password,
+    username:username.toLowerCase()
+})
+
+const createdUser = await User.findById(user._id).select('-password -refreshToken');
+
+if(!createdUser){
+    throw new apiError(500,"Something went wrong while regestering the user")
+}
+
+return res.status(201).json( new apiResponse(201 ,createdUser ,"User registered successfully"))
+
 })
 
 export {registerUser}

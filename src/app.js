@@ -3,7 +3,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import cookieParser from "cookie-parser"
+import cookieParser from 'cookie-parser';
 
 dotenv.config({ path: resolve(dirname(fileURLToPath(import.meta.url)), '.env') });
 
@@ -17,17 +17,18 @@ app.use(
 );
 
 //Common middlewares
-app.use(express.json({ limit: '16kb ' }));
+app.use(express.json({ limit: '16kb' }));
 app.use(express.urlencoded({ extended: true, limit: '16kb' }));
 app.use(express.static('public'));
-app.use(cookieParser())
+app.use(cookieParser());
 
 //Import routes
-import healthcheckRouter from "./Routes/healthcheck.routes.js"
-import userRouter from "./Routes/users.routes.js"
+import healthcheckRouter from './Routes/healthcheck.routes.js';
+import userRouter from './Routes/users.routes.js';
+import { errorHandler } from './Middlewares/error.middlewares.js';
 //Routes
-app.use("/api/v1/healthcheck",healthcheckRouter)
-app.use("/api/v1/users",userRouter)
+app.use('/api/v1/healthcheck', healthcheckRouter);
+app.use('/api/v1/users', userRouter);
 
-
+app.use(errorHandler);
 export { app };

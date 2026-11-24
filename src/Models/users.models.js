@@ -1,12 +1,12 @@
 import mongoose, { Schema } from 'mongoose';
-import bcrypt, { compare } from 'bcrypt';
+import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 
 const userSchema = new Schema(
   {
     username: {
       type: String,
-      required: true,
+      required: [true, 'Username is required'],
       unique: true,
       lowercase: true,
       trim: true,
@@ -14,23 +14,23 @@ const userSchema = new Schema(
     },
     email: {
       type: String,
-      required: true,
+      required: [true, 'Email is required'],
       unique: true,
       lowercase: true,
       trim: true,
     },
     fullname: {
       type: String,
-      required: true,
+      required: [true, 'Fullname is required'],
       trim: true,
       index: true,
     },
     avatar: {
-      type: String, // cloudinary URL
+      type: String,
       required: true,
     },
     coverImage: {
-      type: String, // cloudinary URL
+      type: String,
     },
     watchHistory: [
       {
@@ -40,7 +40,7 @@ const userSchema = new Schema(
     ],
     password: {
       type: String,
-      required: [true, 'Passwrod is required'],
+      required: [true, 'Password is required'],
     },
     refreshToken: {
       type: String,
@@ -51,18 +51,20 @@ const userSchema = new Schema(
   },
 );
 
-userSchema.pre('save', async function (next) {
-  if (!this.modified('password')) return next();
-  this.password = bcrypt.hash(this, this.password, 10);
-  next();
+// Hash password before saving
+userSchema.pre('save', async function () {
+  if (!this.isModified('password')) return;
+
+  this.password = await bcrypt.hash(this.password, 10);
 });
 
+// Compare entered password with hashed password
 userSchema.methods.isPasswordCorrect = async function (password) {
   return await bcrypt.compare(password, this.password);
 };
 
-userSchema.methods.generateAccessToken = async function () {
-  //Short lived access token
+// Generate access token
+userSchema.methods.generateAccessToken = function () {
   return jwt.sign(
     {
       _id: this._id,
@@ -74,8 +76,9 @@ userSchema.methods.generateAccessToken = async function () {
     { expiresIn: process.env.ACCESS_TOKEN_EXPIRY },
   );
 };
-userSchema.methods.generateRefreshToken = async function () {
-  //Short lived access token
+
+// Generate refresh token
+userSchema.methods.generateRefreshToken = function () {
   return jwt.sign(
     {
       _id: this._id,
@@ -85,4 +88,4 @@ userSchema.methods.generateRefreshToken = async function () {
   );
 };
 
-export const User = mongoose.model('USer', userSchema);
+export const User = mongoose.model('User', userSchema);
