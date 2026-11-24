@@ -3,6 +3,7 @@ import { apiError } from '../Utils/apiError.js';
 import { apiResponse } from '../Utils/apiResponse.js';
 import { User } from '../Models/users.models.js';
 import { uploadOnCloudinary, deleteFromCloudinary } from '../Utils/cloudinary.js';
+import jwt from 'jsonwebtoken';
 
 const generateAccessAndRefreshToken = async (userId) => {
   try {
@@ -131,4 +132,49 @@ const loginUser = asyncHandler(async (req, res) => {
     .json(new apiResponse(200, loggedInUser, 'User logged in successfully'));
 });
 
-export { registerUser, loginUser };
+const refreshAccessToken = asyncHandler(async (req, res) => {
+  const incomingRefreshToken = req.cookies.refreshToken || req.body;
+
+  if (!incomingRefreshToken) {
+    throw new apiError(404, '! Refresh is required');
+  }
+
+  try {
+    const decodedToken = jwt.verify(incomingRefreshToken, process.env.REFRESH_TOKEN_SECRET);
+    const user = await User.findById(decodedToken?._id);
+
+    if (!user) {
+      throw new apiError(401, 'Invalid refresh token');
+    }
+
+    if (incomingRefreshToken !== user?.refreshToken) {
+      throw new apiError(401, 'Refresh token is expired');
+    }
+
+    const options = {
+      httponly: true,
+      secure: process.env.NODE_ENV === 'productions',
+    };
+    const { accessToken, refreshToken: newRefreshToken } = await generateAccessAndRefreshToken(
+      user._id,
+    );
+
+    return res
+      .status(200)
+      .cookie('accessToken', accessToken, options)
+      .cookie('refreshToken', newRefreshToken, options)
+      .json(
+        new apiResponse(
+          200,
+          { accessToken, refreshToken: newRefreshToken },
+          'Access token refreshed successfully',
+        ),
+      );
+  } catch (error) {
+    throw new apiError(500, 'Something went wrong while refreshing access token');
+  }
+});
+const logoutUser = asyncHandler(async(req,res)=>{
+  
+})
+export { registerUser, loginUser, refreshAccessToken };
