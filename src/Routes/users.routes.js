@@ -1,7 +1,7 @@
 import { Router } from 'express';
-import { registerUser } from '../Controllers/users.controllers.js';
+import { registerUser , logoutUser} from '../Controllers/users.controllers.js';
 import { upload } from '../Middlewares/multer.middleware.js';
-
+import { verifyJWT } from '../Middlewares/auth.middlewares.js';
 const router = Router();
 
 router.route('/register').post(
@@ -17,5 +17,8 @@ router.route('/register').post(
   ]),
   registerUser,
 );
+
+//Secured routes
+router.route("/logout").post(verifyJWT,logoutUser)
 
 export default router;
