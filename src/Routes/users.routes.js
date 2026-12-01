@@ -1,8 +1,22 @@
 import { Router } from 'express';
-import { registerUser , logoutUser} from '../Controllers/users.controllers.js';
+import {
+  registerUser,
+  logoutUser,
+  loginUser,
+  refreshAccessToken,
+  changeCurrentpassword,
+  getCurrentUser,
+  getUserChannelProfile,
+  updateAccountDetails,
+  updateUserAvatar,
+  updateUserCoverImage,
+  getWatchHistory,
+} from '../Controllers/users.controllers.js';
 import { upload } from '../Middlewares/multer.middleware.js';
 import { verifyJWT } from '../Middlewares/auth.middlewares.js';
 const router = Router();
+
+//Unsecured routes
 
 router.route('/register').post(
   upload.fields([
@@ -18,7 +32,15 @@ router.route('/register').post(
   registerUser,
 );
 
+router.route('/login').post(loginUser);
+router.route('/refresh-token').post(refreshAccessToken);
 //Secured routes
-router.route("/logout").post(verifyJWT,logoutUser)
-
+router.route('/logout').post(verifyJWT, logoutUser);
+router.route('change-password').post(verifyJWT, changeCurrentpassword);
+router.route('/current-user').get(verifyJWT, getCurrentUser);
+router.route('/c:username').get(verifyJWT, getUserChannelProfile);
+router.route('/update-account').patch(verifyJWT,updateAccountDetails);
+router.route('/avatar').patch(verifyJWT,upload.single("avatar"),updateUserAvatar);
+router.route('/cover-image').patch(verifyJWT,upload.single("cover-image"),updateUserCoverImage);
+router.route('/history').get(verifyJWT,getWatchHistory);
 export default router;
