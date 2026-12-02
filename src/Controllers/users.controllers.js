@@ -12,14 +12,14 @@ const generateAccessAndRefreshToken = async (userId) => {
       throw new apiError(404, ' ! User not found ');
     }
 
-    const accessToken = User.generateAccessToken();
-    const refreshToken = User.generateRefreshToken();
+    const accessToken = user.generateAccessToken();
+    const refreshToken = user.generateRefreshToken();
 
     user.refreshToken = refreshToken;
     await user.save({ validateBeforeSave: false });
     return { accessToken, refreshToken };
   } catch (error) {
-    throw new apiError(500, 'Something went wrong whikle generating access & refresh tokens');
+    throw new apiError(500, 'Something went wrong while generating access & refresh tokens');
   }
 };
 
