@@ -4,7 +4,9 @@ import { apiError } from '../Utils/apiError.js';
 import { asyncHandler } from '../Utils/asyncHandlers.js';
 
 export const verifyJWT = asyncHandler(async (req, _, next) => {
-  const token = req.cookies.accessToken || req.body.accessToken;
+  const authHeader = req.header('Authorization');
+  const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : undefined;
+  const token = req.cookies?.accessToken || bearerToken || req.body?.accessToken;
 
   if (!token) {
     throw new apiError(401, 'Unauthorized');

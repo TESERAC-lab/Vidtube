@@ -4,6 +4,7 @@ import { apiResponse } from '../Utils/apiResponse.js';
 import { User } from '../Models/users.models.js';
 import { uploadOnCloudinary, deleteFromCloudinary } from '../Utils/cloudinary.js';
 import jwt from 'jsonwebtoken';
+import mongoose from 'mongoose';
 
 const generateAccessAndRefreshToken = async (userId) => {
   try {
@@ -24,13 +25,17 @@ const generateAccessAndRefreshToken = async (userId) => {
 };
 
 const registerUser = asyncHandler(async (req, res) => {
-  const { fullname, username, password, email } = req.body;
+  const { fullname, username, password, email } = req.body || {};
 
-  if ([fullname, username, password, email].some((field) => field?.trim() === '')) {
-    throw new apiError(400, 'All field are required');
+  if ([fullname, username, password, email].some((field) => !field || field.trim() === '')) {
+    throw new apiError(400, 'All fields are required');
   }
+
+  const normalizedUsername = username.trim().toLowerCase();
+  const normalizedEmail = email.trim().toLowerCase();
+
   const existedUser = await User.findOne({
-    $or: [{ username }, { email }],
+    $or: [{ username: normalizedUsername }, { email: normalizedEmail }],
   });
 
   if (existedUser) {
@@ -53,23 +58,33 @@ const registerUser = asyncHandler(async (req, res) => {
     throw new apiError(500, 'Failed to upload avatar ');
   }
 
+  if (!avatar?.url) {
+    throw new apiError(500, 'Failed to upload avatar');
+  }
+
   let coverImage;
-  try {
-    coverImage = await uploadOnCloudinary(coverImagelocalPath);
-    console.log('Uploaded coverimage', coverImage);
-  } catch (error) {
-    console.log('Error uploading coverImage', error);
-    throw new apiError(500, 'Failed to upload avatar ');
+  if (coverImagelocalPath) {
+    try {
+      coverImage = await uploadOnCloudinary(coverImagelocalPath);
+      console.log('Uploaded coverimage', coverImage);
+    } catch (error) {
+      console.log('Error uploading coverImage', error);
+      throw new apiError(500, 'Failed to upload cover image');
+    }
+
+    if (!coverImage?.url) {
+      throw new apiError(500, 'Failed to upload cover image');
+    }
   }
 
   try {
     const user = await User.create({
-      fullname,
+      fullname: fullname.trim(),
       avatar: avatar.url,
       coverImage: coverImage?.url || '',
-      email,
+      email: normalizedEmail,
       password,
-      username: username.toLowerCase(),
+      username: normalizedUsername,
     });
 
     const createdUser = await User.findById(user._id).select('-password -refreshToken');
@@ -82,11 +97,11 @@ const registerUser = asyncHandler(async (req, res) => {
   } catch (error) {
     console.log('User creation failed');
 
-    if (avatar) {
+    if (avatar?.public_id) {
       await deleteFromCloudinary(avatar.public_id);
     }
 
-    if (coverImage) {
+    if (coverImage?.public_id) {
       await deleteFromCloudinary(coverImage.public_id);
     }
 
@@ -98,13 +113,16 @@ const registerUser = asyncHandler(async (req, res) => {
 });
 
 const loginUser = asyncHandler(async (req, res) => {
-  const { email, username, password } = req.body;
-  if (!username || !password) {
-    throw new apiError(400, 'Username & password is required');
+  const { email, username, password } = req.body || {};
+  if ((!username?.trim() && !email?.trim()) || !password) {
+    throw new apiError(400, 'Username or email and password are required');
   }
 
   const user = await User.findOne({
-    $or: [{ username }, { email }],
+    $or: [
+      ...(username?.trim() ? [{ username: username.trim().toLowerCase() }] : []),
+      ...(email?.trim() ? [{ email: email.trim().toLowerCase() }] : []),
+    ],
   });
 
   if (!user) {
@@ -133,10 +151,10 @@ const loginUser = asyncHandler(async (req, res) => {
 });
 
 const refreshAccessToken = asyncHandler(async (req, res) => {
-  const incomingRefreshToken = req.cookies.refreshToken || req.body;
+  const incomingRefreshToken = req.cookies?.refreshToken || req.body?.refreshToken;
 
-  if (!incomingRefreshToken) {
-    throw new apiError(404, '! Refresh is required');
+  if (!incomingRefreshToken || typeof incomingRefreshToken !== 'string') {
+    throw new apiError(401, 'Refresh token is required');
   }
 
   try {
@@ -152,8 +170,8 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
     }
 
     const options = {
-      httponly: true,
-      secure: process.env.NODE_ENV === 'productions',
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
     };
     const { accessToken, refreshToken: newRefreshToken } = await generateAccessAndRefreshToken(
       user._id,
@@ -171,15 +189,18 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
         ),
       );
   } catch (error) {
-    throw new apiError(500, 'Something went wrong while refreshing access token');
+    if (error instanceof apiError) {
+      throw error;
+    }
+    throw new apiError(401, error?.message || 'Invalid refresh token');
   }
 });
 const logoutUser = asyncHandler(async (req, res) => {
   await User.findByIdAndUpdate(
     req.user._id,
     {
-      $set: {
-        refreshToken: undefined,
+      $unset: {
+        refreshToken: 1,
       },
     },
     {
@@ -199,9 +220,16 @@ const logoutUser = asyncHandler(async (req, res) => {
     .json(new apiResponse(200, {}, 'User logged out successfully'));
 });
 const changeCurrentpassword = asyncHandler(async (req, res) => {
-  const { oldPassword, newPassword } = req.body;
+  const { oldPassword, newPassword } = req.body || {};
+
+  if (!oldPassword || !newPassword) {
+    throw new apiError(400, 'Old password and new password are required');
+  }
 
   const user = await User.findById(req.user?._id);
+  if (!user) {
+    throw new apiError(404, 'User not found');
+  }
 
   const isPasswordValid = await user.isPasswordCorrect(oldPassword);
 
@@ -221,16 +249,17 @@ const getCurrentUser = asyncHandler(async (req, res) => {
 });
 
 const updateAccountDetails = asyncHandler(async (req, res) => {
-  const { fullname, email } = req.body;
-  if (!fullname || !email) {
-    throw new apiError(400, 'Fullname and email is required');
+  const { fullname, email } = req.body || {};
+  if (!fullname?.trim() || !email?.trim()) {
+    throw new apiError(400, 'Fullname and email are required');
   }
 
   const user = await User.findByIdAndUpdate(
+    req.user?._id,
     {
       $set: {
-        fullname,
-        email: email,
+        fullname: fullname.trim(),
+        email: email.trim().toLowerCase(),
       },
     },
     {
@@ -248,7 +277,7 @@ const updateUserAvatar = asyncHandler(async (req, res) => {
 
   const avatar = await uploadOnCloudinary(avatarLocalPath);
 
-  if (!avatar.url) {
+  if (!avatar?.url) {
     throw new apiError(500, 'Something went wrong while uploading the avatar');
   }
 
@@ -263,7 +292,7 @@ const updateUserAvatar = asyncHandler(async (req, res) => {
       new: true,
     },
   ).select('-password -refreshToken');
-  return res.status(200).josn(new apiResponse(200, user, 'Avatar updated successfully'));
+  return res.status(200).json(new apiResponse(200, user, 'Avatar updated successfully'));
 });
 
 const updateUserCoverImage = asyncHandler(async (req, res) => {
@@ -273,11 +302,11 @@ const updateUserCoverImage = asyncHandler(async (req, res) => {
   }
 
   const coverImage = await uploadOnCloudinary(coverImageLocalPath);
-  if (!coverImage.url) {
+  if (!coverImage?.url) {
     throw new apiError(500, 'Something went wrong while uploading cover image');
   }
 
-  const user = User.findByIdAndUpdate(
+  const user = await User.findByIdAndUpdate(
     req.user?._id,
     {
       $set: {
@@ -289,7 +318,9 @@ const updateUserCoverImage = asyncHandler(async (req, res) => {
     },
   ).select('-password -refreshToken');
 
-  return res.status(200).json(200, user, 'Cover image updated successfully');
+  return res
+    .status(200)
+    .json(new apiResponse(200, user, 'Cover image updated successfully'));
 });
 
 const getUserChannelProfile = asyncHandler(async (req, res) => {
@@ -326,7 +357,7 @@ const getUserChannelProfile = asyncHandler(async (req, res) => {
         },
 
         channelsSubscribedToCount: {
-          $size: 'subscribedTo',
+          $size: '$subscribedTo',
         },
         isSubscribed: {
           $cond: {
@@ -401,13 +432,13 @@ const getWatchHistory = asyncHandler(async (req, res) => {
       },
     },
   ]);
-  if (!user) {
+  if (!user?.length) {
     throw new apiError(404, 'User not found');
   }
 
   return res
     .status(200)
-    .josn(new apiResponse(200, user[0]?.watchHistory, 'Watch history fetched successfully'));
+    .json(new apiResponse(200, user[0]?.watchHistory || [], 'Watch history fetched successfully'));
 });
 
 export {
