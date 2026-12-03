@@ -25,10 +25,12 @@ app.use(cookieParser());
 //Import routes
 import healthcheckRouter from './Routes/healthcheck.routes.js';
 import userRouter from './Routes/users.routes.js';
+import tweetRouter from './Routes/tweet.routes.js';
 import { errorHandler } from './Middlewares/error.middlewares.js';
 //Routes
 app.use('/api/v1/healthcheck', healthcheckRouter);
 app.use('/api/v1/users', userRouter);
+app.use('/api/v1/tweets', tweetRouter);
 
 app.use(errorHandler);
 export { app };
