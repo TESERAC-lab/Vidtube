@@ -33,10 +33,10 @@ const uploadOnCloudinary = async (localFilePath) => {
   }
 };
 
-const deleteFromCloudinary = async (publicId) => {
+const deleteFromCloudinary = async (publicId, resourceType = 'image') => {
   try {
     if (!publicId) return null;
-    await cloudinary.uploader.destroy(publicId);
+    await cloudinary.uploader.destroy(publicId, { resource_type: resourceType });
     console.log('Deleted from cloudinary. PublicId');
   } catch (error) {
     console.log('Error deleting from cloudinary', error);
