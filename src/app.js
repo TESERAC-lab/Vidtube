@@ -29,6 +29,7 @@ import tweetRouter from './Routes/tweet.routes.js';
 import subscriptionRouter from './Routes/subscription.routes.js';
 import likeRouter from './Routes/like.routes.js';
 import videoRouter from './Routes/videos.routes.js';
+import commentRouter from './Routes/comment.routes.js';
 import { errorHandler } from './Middlewares/error.middlewares.js';
 //Routes
 app.use('/api/v1/healthcheck', healthcheckRouter);
@@ -37,6 +38,7 @@ app.use('/api/v1/tweets', tweetRouter);
 app.use('/api/v1/subscriptions', subscriptionRouter);
 app.use('/api/v1/likes', likeRouter);
 app.use('/api/v1/videos', videoRouter);
+app.use('/api/v1/comments', commentRouter);
 
 app.use(errorHandler);
 export { app };
