@@ -62,7 +62,7 @@ const updateTweet = asyncHandler(async (req, res) => {
          content: content.trim(),
        },
      },
-     { new: true },
+     { returnDocument: 'after' },
    );
 
    if (!updatedTweet) {

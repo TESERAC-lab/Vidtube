@@ -204,7 +204,7 @@ const logoutUser = asyncHandler(async (req, res) => {
       },
     },
     {
-      new: true,
+      returnDocument: 'after',
     },
   );
 
@@ -263,7 +263,7 @@ const updateAccountDetails = asyncHandler(async (req, res) => {
       },
     },
     {
-      new: true,
+      returnDocument: 'after',
     },
   ).select('-password -refreshToken');
   return res.status(200).json(new apiResponse(200, user, 'Account details updated successfully'));
@@ -289,7 +289,7 @@ const updateUserAvatar = asyncHandler(async (req, res) => {
       },
     },
     {
-      new: true,
+      returnDocument: 'after',
     },
   ).select('-password -refreshToken');
   return res.status(200).json(new apiResponse(200, user, 'Avatar updated successfully'));
@@ -314,7 +314,7 @@ const updateUserCoverImage = asyncHandler(async (req, res) => {
       },
     },
     {
-      new: true,
+      returnDocument: 'after',
     },
   ).select('-password -refreshToken');
 

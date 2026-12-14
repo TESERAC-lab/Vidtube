@@ -311,7 +311,7 @@ const updateVideo = asyncHandler(async (req, res) => {
   const updatedVideo = await Video.findByIdAndUpdate(
     videoId,
     { $set: updateFields },
-    { new: true },
+    { returnDocument: 'after' },
   );
 
   return res.status(200).json(new apiResponse(200, updatedVideo, 'Video updated successfully'));
